@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+env/
+venv/
+.env
+
+# VS Code
+.vscode/
+
+# macOS
+.DS_Store
+
+# Data and archives
+*.tar.zst
+*.jsonl
+*.db
+
+# Excel
+*.xlsx
+
+# tmp
+tmp/
+
+# Logs
+*.log
+
+# Ignore passwords or secrets files
+*.env.local
+
+# Node
+node_modules/
+
+# Others
+.idea/
+

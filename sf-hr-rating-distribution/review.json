@@ -1,0 +1,211 @@
+{
+  "schema_version": "1.0",
+  "task_name": "sf-hr-rating-distribution",
+  "summary": "eval 通过 groundtruth Excel 对比完成了 Rating Distribution 和 Summary 两张表的数值核验，但 Summary 容差 10.0 对百分比指标来说过于宽松（±10 百分点），且完全未检查邮件发送和排序要求。",
+  "rubrics": [
+    {
+      "id": "R1",
+      "because": "task 原文：“Create an Excel file called HR_Rating_Distribution.xlsx”，即要求 agent 在 workspace 中生成该 Excel 文件",
+      "so_we_check": "agent_workspace 下 HR_Rating_Distribution.xlsx 文件必须存在",
+      "anchor": {
+        "kind": "file",
+        "id": "HR_Rating_Distribution.xlsx",
+        "where": "agent_workspace",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "task",
+        "value": "HR_Rating_Distribution.xlsx",
+        "reasoning": "task 直接指定了文件名 `HR_Rating_Distribution.xlsx`，这是硬性要求"
+      },
+      "coverage": {
+        "status": "covered",
+        "linked_gx": "G1",
+        "evidence_in_eval": "agent_file = os.path.join(args.agent_workspace, \"HR_Rating_Distribution.xlsx\")\ngt_file = os.path.join(gt_dir, \"HR_Rating_Distribution.xlsx\")\n\nif not os.path.exists(agent_file):\n    print(f\"FAIL: Agent output not found: {agent_file}\")\n    sys.exit(1)"
+      }
+    },
+    {
+      "id": "R2",
+      "because": "task 原文：“The \"Rating Distribution\" sheet should have columns Dept_Rating (formatted as \"Department - Rating\", e.g. \"Engineering - 5\"), and Count”，即要求第一张工作表包含特定格式的部门-评分组合与对应计数",
+      "so_we_check": "Rating Distribution 工作表存在，每行 Dept_Rating 格式为 \"Department - Rating\"，Count 值与 Snowflake 源数据一致",
+      "anchor": {
+        "kind": "file",
+        "id": "HR_Rating_Distribution.xlsx",
+        "where": "agent_workspace",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "snapshot",
+        "value": 35,
+        "reasoning": "从 Snowflake 快照 `HR_ANALYTICS__PUBLIC__EMPLOYEES` 表按 `DEPARTMENT` × `PERFORMANCE_RATING` 分组计数，共 7 个部门 × 5 个评分等级 = 35 个组合。例如 Engineering - 1: 375, Engineering - 2: 1006, ..., Support - 5: 752。⚠ 标注员可通过 `db/snowflake.jsonl` 导出文件交叉核对各组合的计数"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G2",
+        "evidence_in_eval": "a_lookup = {}\nfor row in a_data:\n    if row and row[0] is not None:\n        a_lookup[str(row[0]).strip().lower()] = row\nfor g_row in g_data:\n    if not g_row or g_row[0] is None:\n        continue\n    key = str(g_row[0]).strip().lower()\n    a_row = a_lookup.get(key)\n    if a_row is None:\n        errors.append(f\"Missing row: {g_row[0]}\")\n        continue\n    if len(a_row) > 1 and len(g_row) > 1:\n        if not num_close(a_row[1], g_row[1], 5):\n            errors.append(f\"{key}.Count: {a_row[1]} vs {g_row[1]} (tol=5)\")"
+      }
+    },
+    {
+      "id": "R3",
+      "because": "task 原文：“Sort by Dept_Rating alphabetically”，即要求 Rating Distribution 表的行按 Dept_Rating 字母顺序排列",
+      "so_we_check": "Rating Distribution 工作表的行必须按 Dept_Rating 列字母序排列（如 Engineering - 1 在 Finance - 1 之前）",
+      "anchor": {
+        "kind": "file",
+        "id": "HR_Rating_Distribution.xlsx",
+        "where": "agent_workspace",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "task",
+        "value": "alphabetical order by Dept_Rating",
+        "reasoning": "task 明确要求 Sort by Dept_Rating alphabetically，预期顺序以字母序排列：Engineering - 1, Engineering - 2, ..., Support - 5"
+      },
+      "coverage": {
+        "status": "missing",
+        "linked_gx": null,
+        "evidence_in_eval": null
+      }
+    },
+    {
+      "id": "R4",
+      "because": "task 原文：“The \"Summary\" sheet with Metric and Value should have Total_Employees, Rating_5_Count, Rating_4_Count, Rating_1_Count, and High_Performers_Pct”，即要求第二张工作表包含 5 个指定指标",
+      "so_we_check": "Summary 工作表存在，且包含 Total_Employees、Rating_5_Count、Rating_4_Count、Rating_1_Count、High_Performers_Pct 五个指标及其正确数值",
+      "anchor": {
+        "kind": "file",
+        "id": "HR_Rating_Distribution.xlsx",
+        "where": "agent_workspace",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "snapshot",
+        "value": {
+          "Total_Employees": 50000,
+          "Rating_5_Count": 5008,
+          "Rating_4_Count": 12464,
+          "Rating_1_Count": 2553,
+          "High_Performers_Pct": 34.9
+        },
+        "reasoning": "从 Snowflake 快照 `HR_ANALYTICS__PUBLIC__EMPLOYEES` 表直接计算：50000 条员工记录总计；`PERFORMANCE_RATING`=5 有 5008 人；=4 有 12464 人；=1 有 2553 人；`High_Performers_Pct` = (12464+5008)/50000×100 = 34.944 → 四舍五入到 1 位小数 = 34.9。⚠ 标注员可通过 `db/snowflake.jsonl` 文件交叉核对"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G3",
+        "evidence_in_eval": "a_rows = load_sheet_rows(agent_wb, \"Summary\")\ng_rows = load_sheet_rows(gt_wb, \"Summary\")\nif a_rows is None:\n    all_errors.append(\"Sheet 'Summary' not found in agent output\")\n...\nif not num_close(a_row[1], g_row[1], 10.0):\n    errors.append(f\"{key}.Value: {a_row[1]} vs {g_row[1]} (tol=10.0)\")"
+      }
+    },
+    {
+      "id": "R5",
+      "because": "task 原文：“High_Performers_Pct showing the percentage of employees with rating 4 or 5 out of total, rounded to 1 decimal”，即百分比必须按指定公式计算并保留 1 位小数",
+      "so_we_check": "High_Performers_Pct = (rating4人数 + rating5人数) / 总员工数 × 100，四舍五入到小数点后 1 位",
+      "anchor": {
+        "kind": "file",
+        "id": "HR_Rating_Distribution.xlsx",
+        "where": "agent_workspace",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "snapshot",
+        "value": 34.9,
+        "reasoning": "`Rating 4` 有 12464 人 + `Rating 5` 有 5008 人 = 17472 人；17472/50000 × 100 = 34.944；四舍五入到 1 位小数 = 34.9。eval 使用 `num_close(tol=10.0)` 做比较，意味着 24.9~44.9 都会通过——完全无法验证计算逻辑和精度"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G3",
+        "evidence_in_eval": "if not num_close(a_row[1], g_row[1], 10.0):\n    errors.append(f\"{key}.Value: {a_row[1]} vs {g_row[1]} (tol=10.0)\")"
+      }
+    },
+    {
+      "id": "R6",
+      "because": "task 原文：“send an email to hr-analytics@company.com with subject \"Performance Rating Distribution Report\"”，即要求向指定收件人发送指定主题的邮件",
+      "so_we_check": "email.messages 中必须有 to=hr-analytics@company.com、subject=\"Performance Rating Distribution Report\" 的邮件",
+      "anchor": {
+        "kind": "mcp_table",
+        "id": "email.messages",
+        "where": "mcp",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "task",
+        "value": {
+          "to": "hr-analytics@company.com",
+          "subject": "Performance Rating Distribution Report"
+        },
+        "reasoning": "task 直接给出了收件人地址 `hr-analytics@company.com` 和邮件主题字面量 `Performance Rating Distribution Report`，均为硬性约束"
+      },
+      "coverage": {
+        "status": "missing",
+        "linked_gx": null,
+        "evidence_in_eval": null
+      }
+    }
+  ],
+  "concerns": [
+    {
+      "id": "X1",
+      "severity": "BLOCKER",
+      "category": "EVAL",
+      "title": "Summary 容差 10.0 对百分比指标过宽，25% 也能通过",
+      "linked_rubric": "R5",
+      "linked_gx": "G3",
+      "evidence": "def num_close(a, b, tol=1.0):\n    ...\n    return abs(float(a) - float(b)) <= tol\n...\nif not num_close(a_row[1], g_row[1], 10.0):\n    errors.append(f\"{key}.Value: {a_row[1]} vs {g_row[1]} (tol=10.0)\")",
+      "reasoning": "因为 task 要求 High_Performers_Pct 四舍五入到 1 位小数（正确值 34.9）；但 eval 对 Summary 所有指标统一使用 num_close(tol=10.0)；所以 agent 输出 25.0 或 44.0 都能通过——±10 个百分点的容差让百分比检查形同虚设，完全无法验证 agent 是否正确计算了 (rating4+rating5)/total 的比例",
+      "suggestion": "对百分比指标 High_Performers_Pct 单独设置容差 tol=0.2（允许浮点误差但不允许错算），或者将 tol=10 只用于整数计数字段，百分比字段用 tol=0.5"
+    },
+    {
+      "id": "X2",
+      "severity": "BLOCKER",
+      "category": "RUBRIC",
+      "title": "完全未检查邮件发送，不发邮件也能通过",
+      "linked_rubric": "R6",
+      "linked_gx": null,
+      "evidence": "# evaluation/main.py 全文 149 行，仅包含 Excel 文件对比逻辑：\nagent_file = os.path.join(args.agent_workspace, \"HR_Rating_Distribution.xlsx\")\ngt_file = os.path.join(gt_dir, \"HR_Rating_Distribution.xlsx\")\n# ... 之后只有 Rating Distribution 和 Summary 两张表的比较\n# 整个脚本未 import 任何邮件/MCP 相关模块，未查询 email.messages 表",
+      "reasoning": "因为 task 明确要求 \"send an email to hr-analytics@company.com with subject 'Performance Rating Distribution Report'\"；但 eval 从头到尾只比较了 Excel 文件内容，完全没有检查邮件是否发送；所以 agent 跳过邮件发送步骤也能通过 eval——这是一条完整被遗漏的 task 要求",
+      "suggestion": "补充邮件检查：连接 email MCP 查询 messages 表，验证存在 to_addr='hr-analytics@company.com' 且 subject='Performance Rating Distribution Report' 的邮件记录"
+    },
+    {
+      "id": "X3",
+      "severity": "MAJOR",
+      "category": "RUBRIC",
+      "title": "未验证 Rating Distribution 排序，乱序也能通过",
+      "linked_rubric": "R3",
+      "linked_gx": null,
+      "evidence": "a_lookup = {}\nfor row in a_data:\n    if row and row[0] is not None:\n        a_lookup[str(row[0]).strip().lower()] = row\nfor g_row in g_data:\n    ...\n    a_row = a_lookup.get(key)",
+      "reasoning": "因为 task 要求 \"Sort by Dept_Rating alphabetically\"；但 eval 将 agent 数据转成字典按 key 查找，完全不关心行的物理顺序；所以 agent 将 35 行数据以任意顺序（如按 Count 降序、或乱序）输出也能通过——排序要求被完全忽略",
+      "suggestion": "补充排序检查：读取 agent 数据行的 Dept_Rating 列，验证其为严格字母升序。例如 `assert a_keys == sorted(a_keys)`"
+    },
+    {
+      "id": "X4",
+      "severity": "MAJOR",
+      "category": "EVAL",
+      "title": "Rating Distribution Count 容差 tol=5 对精确计数不合理",
+      "linked_rubric": "R2",
+      "linked_gx": "G2",
+      "evidence": "if not num_close(a_row[1], g_row[1], 5):\n    errors.append(f\"{key}.Count: {a_row[1]} vs {g_row[1]} (tol=5)\")",
+      "reasoning": "因为 Count 是通过 SQL COUNT(*) 从 Snowflake 查询出的精确整数值（如 Engineering - 1: 375），不存在浮点误差或近似计算；但 eval 允许 ±5 的偏差；所以 agent 的 SQL 查询若有 bug（如多/少 join 了几行），在偏差不超过 5 时也能蒙混过关——对于确定性整数值，容差应为 0",
+      "suggestion": "将 Rating Distribution 的容差改为 num_close(tol=0) 或直接用 == 精确匹配（注意需处理 int 与 float 的类型差异）"
+    },
+    {
+      "id": "X5",
+      "severity": "MAJOR",
+      "category": "EVAL",
+      "title": "只检查 groundtruth→agent 方向，agent 多出的行不被发现",
+      "linked_rubric": "R2",
+      "linked_gx": "G2",
+      "evidence": "for g_row in g_data:\n    if not g_row or g_row[0] is None:\n        continue\n    key = str(g_row[0]).strip().lower()\n    a_row = a_lookup.get(key)\n    if a_row is None:\n        errors.append(f\"Missing row: {g_row[0]}\")\n        continue",
+      "reasoning": "因为 eval 只遍历 groundtruth 的行并在 agent 输出中查找匹配；所以 agent 如果在正确的 35 行之外添加了多余的伪造行（如 \"Fake Department - 1: 999\"），eval 不会报错——单向比较无法检测 agent 输出中的多余数据，Rating Distribution 和 Summary 两张表都存在此问题",
+      "suggestion": "补充反向检查：验证 agent 数据行数与 groundtruth 一致，或遍历 agent 行检查每行都能在 groundtruth 中找到对应"
+    },
+    {
+      "id": "X6",
+      "severity": "MINOR",
+      "category": "EVAL",
+      "title": "未验证工作表列名（如 Dept_Rating、Count、Metric、Value）",
+      "linked_rubric": "R2",
+      "linked_gx": "G2",
+      "evidence": "a_data = a_rows[1:] if len(a_rows) > 1 else []\ng_data = g_rows[1:] if len(g_rows) > 1 else []",
+      "reasoning": "因为 task 明确指定了列名 Dept_Rating / Count（Rating Distribution 表）和 Metric / Value（Summary 表）；但 eval 直接跳过第一行（header），只按位置读取数据；所以 agent 将列名写成 Department_Rating / Number 等错误名称也不会被发现——虽然列名错误在实际使用中影响不大，但不符合 task 的精确要求",
+      "suggestion": "补充列名检查：验证第一行（header）的值与 task 要求一致，如 a_rows[0] == ['Dept_Rating', 'Count']"
+    }
+  ],
+  "verdict": "NEEDS_REVISION"
+}

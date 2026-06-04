@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "task_name": "sf-hr-rating-distribution",
+  "task_md_raw": "I need a breakdown of employee performance ratings across all departments. Pull the data from our HR data warehouse and show me how many employees fall into each rating level within each department.\n\nCreate an Excel file called HR_Rating_Distribution.xlsx with two sheets. The \"Rating Distribution\" sheet should have columns Dept_Rating (formatted as \"Department - Rating\", e.g. \"Engineering - 5\"), and Count. Sort by Dept_Rating alphabetically.\n\nThe \"Summary\" sheet with Metric and Value should have Total_Employees, Rating_5_Count, Rating_4_Count, Rating_1_Count, and High_Performers_Pct showing the percentage of employees with rating 4 or 5 out of total, rounded to 1 decimal.\n\nAfter creating the report, send an email to hr-analytics@company.com with subject \"Performance Rating Distribution Report\" briefly summarizing the overall distribution.",
+  "one_liner": "从 Snowflake HR 数据仓库查询各部门的绩效评分分布，生成 HR_Rating_Distribution.xlsx（含 Rating Distribution 和 Summary 两张工作表），并向 hr-analytics@company.com 发送汇总邮件",
+  "segments": [
+    {
+      "en": "I need a breakdown of employee performance ratings across all departments. Pull the data from our HR data warehouse and show me how many employees fall into each rating level within each department.",
+      "zh": "我需要一份所有部门的员工绩效评分分布。从我们的 HR 数据仓库拉取数据，展示每个部门内各评分等级分别有多少员工。"
+    },
+    {
+      "en": "Create an Excel file called HR_Rating_Distribution.xlsx with two sheets. The \"Rating Distribution\" sheet should have columns Dept_Rating (formatted as \"Department - Rating\", e.g. \"Engineering - 5\"), and Count. Sort by Dept_Rating alphabetically.",
+      "zh": "创建一个名为 HR_Rating_Distribution.xlsx 的 Excel 文件，包含两张工作表。\"Rating Distribution\" 工作表应包含 Dept_Rating 列（格式为 \"Department - Rating\"，例如 \"Engineering - 5\"）和 Count 列。按 Dept_Rating 字母序排序。"
+    },
+    {
+      "en": "The \"Summary\" sheet with Metric and Value should have Total_Employees, Rating_5_Count, Rating_4_Count, Rating_1_Count, and High_Performers_Pct showing the percentage of employees with rating 4 or 5 out of total, rounded to 1 decimal.",
+      "zh": "\"Summary\" 工作表包含 Metric 和 Value 两列，应有 Total_Employees、Rating_5_Count、Rating_4_Count、Rating_1_Count，以及 High_Performers_Pct——表示评分 4 或 5 的员工占总数的百分比，四舍五入到小数点后 1 位。"
+    },
+    {
+      "en": "After creating the report, send an email to hr-analytics@company.com with subject \"Performance Rating Distribution Report\" briefly summarizing the overall distribution.",
+      "zh": "报告生成后，向 hr-analytics@company.com 发送一封邮件，主题为 \"Performance Rating Distribution Report\"，简要总结整体分布情况。"
+    }
+  ],
+  "key_segments": [
+    {
+      "id": "K1",
+      "quote": "HR_Rating_Distribution.xlsx",
+      "why_it_matters": "明确了输出文件名，eval 必须检查该文件是否存在且名称完全匹配",
+      "linked_steps": [2],
+      "linked_artifacts": ["HR_Rating_Distribution.xlsx"]
+    },
+    {
+      "id": "K2",
+      "quote": "The \"Rating Distribution\" sheet should have columns Dept_Rating (formatted as \"Department - Rating\", e.g. \"Engineering - 5\"), and Count",
+      "why_it_matters": "指定了第一张工作表的名称、列名和 Dept_Rating 的拼接格式（\"部门名 - 评分\"），eval 需要核验工作表名、列结构和格式是否正确",
+      "linked_steps": [2],
+      "linked_artifacts": ["HR_Rating_Distribution.xlsx"]
+    },
+    {
+      "id": "K3",
+      "quote": "Sort by Dept_Rating alphabetically",
+      "why_it_matters": "强制了 Rating Distribution 表的排序方式为字母序，eval 应验证行顺序",
+      "linked_steps": [2],
+      "linked_artifacts": ["HR_Rating_Distribution.xlsx"]
+    },
+    {
+      "id": "K4",
+      "quote": "Total_Employees, Rating_5_Count, Rating_4_Count, Rating_1_Count, and High_Performers_Pct",
+      "why_it_matters": "精确列出了 Summary 表必须包含的 5 个指标名，少写一个或拼错都应判错",
+      "linked_steps": [2],
+      "linked_artifacts": ["HR_Rating_Distribution.xlsx"]
+    },
+    {
+      "id": "K5",
+      "quote": "High_Performers_Pct showing the percentage of employees with rating 4 or 5 out of total, rounded to 1 decimal",
+      "why_it_matters": "定义了高绩效百分比的计算方式（rating 4+5 / 总数）和精度要求（1 位小数），eval 必须验证计算逻辑和精度",
+      "linked_steps": [2],
+      "linked_artifacts": ["HR_Rating_Distribution.xlsx"]
+    },
+    {
+      "id": "K6",
+      "quote": "send an email to hr-analytics@company.com with subject \"Performance Rating Distribution Report\"",
+      "why_it_matters": "指定了收件人地址和邮件主题的字面量，eval 应精确匹配这两个值",
+      "linked_steps": [3],
+      "linked_artifacts": ["email.messages"]
+    },
+    {
+      "id": "K7",
+      "quote": "Pull the data from our HR data warehouse",
+      "why_it_matters": "数据来源必须是 HR 数据仓库（Snowflake），不能凭空捏造数值",
+      "linked_steps": [1]
+    }
+  ],
+  "steps": [
+    {
+      "i": 1,
+      "do": "查询 Snowflake HR 数据仓库中的员工表，获取所有部门和绩效评分数据",
+      "uses_mcp": ["snowflake"]
+    },
+    {
+      "i": 2,
+      "do": "生成 HR_Rating_Distribution.xlsx：第一张 Rating Distribution 表包含 Dept_Rating（格式 \"Department - Rating\"）和 Count，按字母序排列；第二张 Summary 表包含 Total_Employees、Rating_5_Count、Rating_4_Count、Rating_1_Count、High_Performers_Pct 五个指标",
+      "uses_mcp": ["excel", "filesystem"]
+    },
+    {
+      "i": 3,
+      "do": "向 hr-analytics@company.com 发送邮件，主题 \"Performance Rating Distribution Report\"，简要汇总评分分布",
+      "uses_mcp": ["emails"]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "HR_Rating_Distribution.xlsx",
+      "kind": "file",
+      "where": "agent_workspace",
+      "produced_in_step": 2,
+      "summary": "含 Rating Distribution（部门-评分 × 计数）和 Summary（员工总数、各级别计数、高绩效百分比）两张工作表的 Excel 报告"
+    },
+    {
+      "id": "email.messages",
+      "kind": "mcp_table",
+      "where": "mcp",
+      "produced_in_step": 3,
+      "summary": "发往 hr-analytics@company.com 的绩效评分分布汇总邮件"
+    }
+  ]
+}

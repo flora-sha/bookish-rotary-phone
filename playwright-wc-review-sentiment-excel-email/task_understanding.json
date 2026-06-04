@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "task_name": "playwright-wc-review-sentiment-excel-email",
+  "task_md_raw": "I am the product quality manager and I need to compare how our products are perceived internally versus what external consumer review sites are saying. There is an external consumer review aggregator website at http://localhost:30208/reviews.html that displays average ratings, review counts, and the most common complaint categories for products in our catalog. The site covers products across our main categories including Electronics, Cameras, and Home Appliances.\n\nPlease start by browsing that review aggregator page and extracting all the external review data shown in the tables there, including the product names, external average ratings, external review counts, and top complaint categories.\n\nNext, query our product catalog and customer reviews to get the internal ratings data. I need the internal average rating and review count for each product that also appears on the external review site. Focus on products from the Electronics, Cameras, and Home Appliances categories since those are the ones covered by the external aggregator.\n\nThere is a PDF document called Quality_Standards.pdf in the workspace that defines our quality alert thresholds. Please read it to understand when a product should be flagged for quality review.\n\nCreate an Excel file called Review_Comparison_Report.xlsx in the workspace with two sheets. The first sheet should be called \"Product Comparison\" and have columns for Product_Name, Category, Internal_Avg_Rating, Internal_Review_Count, External_Avg_Rating, External_Review_Count, Rating_Difference (internal minus external, can be positive or negative), and Alert_Flag (Yes or No based on the threshold from the PDF). The second sheet should be called \"Category Summary\" with columns for Category, Avg_Internal_Rating, Avg_External_Rating, Avg_Rating_Difference, and Products_Flagged_Count. This sheet should have one row per category summarizing the comparison data.\n\nFinally, for any products that are flagged with a quality alert, send an email from quality@company.com to product-team@company.com with the subject \"Quality Alert: Product Review Discrepancies\" listing each flagged product with its internal rating, external rating, and the rating difference. Include a recommendation to investigate these products.\n",
+  "one_liner": "Browse external review aggregator at localhost:30208/reviews.html, compare Electronics/Cameras/Appliances ratings with internal product catalog, apply Quality_Standards.pdf alert thresholds to write Review_Comparison_Report.xlsx with Product Comparison and Category Summary sheets, and send Quality Alert emails for flagged products from quality@company.com.",
+  "segments": [
+    {
+      "en": "I am the product quality manager and I need to compare how our products are perceived internally versus what external consumer review sites are saying. There is an external consumer review aggregator website at http://localhost:30208/reviews.html that displays average ratings, review counts, and the most common complaint categories for products in our catalog. The site covers products across our main categories including Electronics, Cameras, and Home Appliances.",
+      "zh": "我是产品质量经理，我需要对比我们的产品在内部的认知与外部消费者评论网站的评价。有一个外部消费者评论汇总网站位于 http://localhost:30208/reviews.html，它显示了我们目录中产品的平均评分、评论数量以及最常见的投诉类别。该网站覆盖了我们主要类别（包括电子产品、相机和家用电器）的产品。"
+    },
+    {
+      "en": "Please start by browsing that review aggregator page and extracting all the external review data shown in the tables there, including the product names, external average ratings, external review counts, and top complaint categories.",
+      "zh": "请首先浏览该评论汇总页面，并提取其中表格显示的全部外部评论数据，包括产品名称、外部平均评分、外部评论数量以及首要投诉类别。"
+    },
+    {
+      "en": "Next, query our product catalog and customer reviews to get the internal ratings data. I need the internal average rating and review count for each product that also appears on the external review site. Focus on products from the Electronics, Cameras, and Home Appliances categories since those are the ones covered by the external aggregator.",
+      "zh": "接下来，查询我们的产品目录和客户评论以获取内部评分数据。我需要获取同样出现在外部评论网站上的每款产品的内部平均评分和评论数量。重点关注电子产品、相机和家用电器类别的产品，因为这些是外部汇总网站所覆盖的类别。"
+    },
+    {
+      "en": "There is a PDF document called Quality_Standards.pdf in the workspace that defines our quality alert thresholds. Please read it to understand when a product should be flagged for quality review.",
+      "zh": "工作区中有一个名为 Quality_Standards.pdf 的 PDF 文档，其中定义了我们的质量预警阈值。请阅读它以了解何时应将产品标记为需要进行质量审查。"
+    },
+    {
+      "en": "Create an Excel file called Review_Comparison_Report.xlsx in the workspace with two sheets. The first sheet should be called \"Product Comparison\" and have columns for Product_Name, Category, Internal_Avg_Rating, Internal_Review_Count, External_Avg_Rating, External_Review_Count, Rating_Difference (internal minus external, can be positive or negative), and Alert_Flag (Yes or No based on the threshold from the PDF). The second sheet should be called \"Category Summary\" with columns for Category, Avg_Internal_Rating, Avg_External_Rating, Avg_Rating_Difference, and Products_Flagged_Count. This sheet should have one row per category summarizing the comparison data.",
+      "zh": "在工作区中创建一个名为 Review_Comparison_Report.xlsx 的 Excel 文件，其中包含两个工作表。第一个工作表应命名为“Product Comparison”，并包含以下列：Product_Name（产品名称）、Category（类别）、Internal_Avg_Rating（内部平均评分）、Internal_Review_Count（内部评论数量）、External_Avg_Rating（外部平均评分）、External_Review_Count（外部评论数量）、Rating_Difference（评分差异，内部减去外部，可正可负）以及 Alert_Flag（预警标记，根据 PDF 中的阈值填为 Yes 或 No）。第二个工作表应命名为“Category Summary”，并包含以下列：Category（类别）、Avg_Internal_Rating（平均内部评分）、Avg_External_Rating（平均外部评分）、Avg_Rating_Difference（平均评分差异）和 Products_Flagged_Count（标记产品数量）。该工作表每个类别应占一行，以汇总对比数据。"
+    },
+    {
+      "en": "Finally, for any products that are flagged with a quality alert, send an email from quality@company.com to product-team@company.com with the subject \"Quality Alert: Product Review Discrepancies\" listing each flagged product with its internal rating, external rating, and the rating difference. Include a recommendation to investigate these products.",
+      "zh": "最后，对于任何被标记为质量预警的产品，发送一封发件人为 quality@company.com、收件人为 product-team@company.com、主题为“Quality Alert: Product Review Discrepancies”的邮件，列出每款被标记的产品及其内部评分、外部评分和评分差异。邮件中应包含调查这些产品的建议。"
+    }
+  ],
+  "key_segments": [
+    {
+      "id": "K1",
+      "quote": "external consumer review aggregator website at http://localhost:30208/reviews.html",
+      "why_it_matters": "The external review site URL which serves as the source of external ratings, counts, and complaint categories.",
+      "linked_steps": [1],
+      "linked_artifacts": []
+    },
+    {
+      "id": "K2",
+      "quote": "Focus on products from the Electronics, Cameras, and Home Appliances categories",
+      "why_it_matters": "Filters for querying internal catalog and customer reviews to match the external categories.",
+      "linked_steps": [2],
+      "linked_artifacts": []
+    },
+    {
+      "id": "K3",
+      "quote": "PDF document called Quality_Standards.pdf in the workspace that defines our quality alert thresholds",
+      "why_it_matters": "A necessary source file in the workspace containing alert thresholds that dictate the 'Alert_Flag' logic.",
+      "linked_steps": [3],
+      "linked_artifacts": []
+    },
+    {
+      "id": "K4",
+      "quote": "Create an Excel file called Review_Comparison_Report.xlsx in the workspace with two sheets. The first sheet should be called \"Product Comparison\"",
+      "why_it_matters": "Defines the primary Excel report path and its first sheet name.",
+      "linked_steps": [4],
+      "linked_artifacts": ["Review_Comparison_Report.xlsx"]
+    },
+    {
+      "id": "K5",
+      "quote": "The second sheet should be called \"Category Summary\"",
+      "why_it_matters": "Defines the second sheet of the Excel report for summarizing categories.",
+      "linked_steps": [4],
+      "linked_artifacts": ["Review_Comparison_Report.xlsx"]
+    },
+    {
+      "id": "K6",
+      "quote": "send an email from quality@company.com to product-team@company.com with the subject \"Quality Alert: Product Review Discrepancies\"",
+      "why_it_matters": "Sender, recipient, and subject line constraints for the quality alert notification email.",
+      "linked_steps": [5],
+      "linked_artifacts": ["emails.messages"]
+    }
+  ],
+  "steps": [
+    {
+      "i": 1,
+      "do": "Browse external review website http://localhost:30208/reviews.html and extract average ratings, review counts, and complaint categories.",
+      "uses_mcp": ["playwright_with_chunk"]
+    },
+    {
+      "i": 2,
+      "do": "Query product catalog and customer reviews to get internal average ratings and review counts for matching products.",
+      "uses_mcp": ["woocommerce"]
+    },
+    {
+      "i": 3,
+      "do": "Read Quality_Standards.pdf to extract quality alert thresholds.",
+      "uses_mcp": ["pdf-tools"]
+    },
+    {
+      "i": 4,
+      "do": "Generate Review_Comparison_Report.xlsx in the workspace with sheets 'Product Comparison' and 'Category Summary'.",
+      "uses_mcp": ["excel"]
+    },
+    {
+      "i": 5,
+      "do": "Send quality alert email from quality@company.com to product-team@company.com for flagged products.",
+      "uses_mcp": ["emails"]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "Review_Comparison_Report.xlsx",
+      "kind": "file",
+      "where": "agent_workspace",
+      "produced_in_step": 4,
+      "summary": "An Excel report containing comparison sheet and summary sheet for Electronics, Cameras, and Appliances products."
+    },
+    {
+      "id": "emails.messages",
+      "kind": "mcp_table",
+      "where": "mcp",
+      "produced_in_step": 5,
+      "summary": "An email record sent from quality@company.com to product-team@company.com containing flagged products information."
+    }
+  ]
+}

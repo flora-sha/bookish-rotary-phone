@@ -1,0 +1,332 @@
+{
+  "schema_version": "1.0",
+  "task_name": "playwright-wc-review-sentiment-excel-email",
+  "summary": "当前 eval 大体实现了 Excel 输出和邮件发送的存在性检查，但是在核心数值计算和规则校验上非常简陋与松泛。仅盲区抽样校验了单个产品的差异，漏检了品类汇总表的各项具体指标以及评论数少于 2 排除的规则，且邮件发件人、主题和正文内容缺乏严密匹配，导致存在大量过松误放漏洞，需要重构以提高判别力。",
+  "rubrics": [
+    {
+      "id": "R1",
+      "because": "Please start by browsing that review aggregator page and extracting all the external review data shown in the tables there",
+      "so_we_check": "验证从外部评论网站提取的 16 款产品外部评论数据是否完整提取（包括产品名、外部评分、评论数）。",
+      "anchor": {
+        "kind": "mcp_query",
+        "id": "http://localhost:30208/reviews.html",
+        "where": "mcp",
+        "temporality": "pre_launch_present"
+      },
+      "expected": {
+        "origin": "initial_workspace",
+        "value": 16,
+        "reasoning": "根据 reviews.html 初始快照内容计算，Electronics（8款）、Cameras（4款）、Home Appliances（4款）三个品类表格总计包含 16 款产品的外部数据记录。"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G1",
+        "evidence_in_eval": "ws = wb[comp_sheet]\n        rows = list(ws.iter_rows(values_only=True))\n        data_rows = [r for r in rows[1:] if r and r[0]] if len(rows) > 1 else []\n\n        record(\n            \"Product Comparison has >= 12 products\",\n            len(data_rows) >= 12,\n            f\"Found {len(data_rows)} data rows\",\n        )"
+      }
+    },
+    {
+      "id": "R2",
+      "because": "Next, query our product catalog and customer reviews to get the internal ratings data. I need the internal average rating and review count for each product that also appears on the external review site.",
+      "so_we_check": "验证从 WooCommerce 数据库中提取的匹配产品的内部平均评分和内部评论数量计算正确。",
+      "anchor": {
+        "kind": "mcp_table",
+        "id": "woocommerce.products",
+        "where": "mcp",
+        "temporality": "pre_launch_present"
+      },
+      "expected": {
+        "origin": "snapshot",
+        "value": {
+          "total_matched": 16,
+          "avg_rating_all": 4.17
+        },
+        "reasoning": "对 woocommerce.db 中 `product_reviews` 表 approved 的评分进行分类和求均值计算，16 款匹配产品的总平均内部评分为 4.17 分。"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G3",
+        "evidence_in_eval": "ok = num_close(r[diff_col], 0.6, tol=0.3)\n                    record(\n                        \"NIHARA rating diff ~0.6\",\n                        ok,\n                        f\"Got {r[diff_col]}\",\n                    )"
+      }
+    },
+    {
+      "id": "R3",
+      "because": "PDF document called Quality_Standards.pdf in the workspace that defines our quality alert thresholds. Please read it to understand when a product should be flagged for quality review.",
+      "so_we_check": "验证是否根据 PDF 定义的绝对差异大于 0.5 阈值正确生成 Alert_Flag（Yes/No）。",
+      "anchor": {
+        "kind": "file",
+        "id": "initial_workspace/Quality_Standards.pdf",
+        "where": "initial_workspace",
+        "temporality": "pre_launch_present"
+      },
+      "expected": {
+        "origin": "initial_workspace",
+        "value": {
+          "threshold": 0.5,
+          "flagged_count": 3,
+          "flagged_products": [
+            "NIHARA Wood Smart Multipurpose Foldable Laptop Table",
+            "Craftwings Handheld Press Fan",
+            "LIMBANI BROTHERS Vacuum Sealing Machine"
+          ]
+        },
+        "reasoning": "PDF 第 2 部分规定绝对差值 > 0.5 时需标记预警。在初始数据中：NIHARA 差值 0.6、Craftwings 差值 0.7、LIMBANI BROTHERS 差值 0.51，均超过 0.5，故有 3 款产品预警。"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G2",
+        "evidence_in_eval": "flagged = [r for r in data_rows if r[alert_col] and str(r[alert_col]).lower() == \"yes\"]\n            record(\n                \"At least 2 products flagged\",\n                len(flagged) >= 2,\n                f\"Found {len(flagged)} flagged products\",\n            )"
+      }
+    },
+    {
+      "id": "R4",
+      "because": "Products with fewer than 2 internal reviews should be excluded from comparison analysis.",
+      "so_we_check": "验证是否排除了内部评论数量少于 2 条的产品。",
+      "anchor": {
+        "kind": "file",
+        "id": "initial_workspace/Quality_Standards.pdf",
+        "where": "initial_workspace",
+        "temporality": "pre_launch_present"
+      },
+      "expected": {
+        "origin": "initial_workspace",
+        "value": "exclude review_count < 2",
+        "reasoning": "根据 PDF 第 4 章节规定，评论数少于 2 的产品应被排除。当前快照中无此满足排除条件的产品，但在测试代码的过滤机制中需要对此业务逻辑做防漏断言校验。"
+      },
+      "coverage": {
+        "status": "missing",
+        "linked_gx": null,
+        "evidence_in_eval": null
+      }
+    },
+    {
+      "id": "R5",
+      "because": "Create an Excel file called Review_Comparison_Report.xlsx in the workspace with two sheets. The first sheet should be called \"Product Comparison\"",
+      "so_we_check": "验证工作区生成的 Excel 报告文件名及首张工作表（Product Comparison）的结构与命名是否正确。",
+      "anchor": {
+        "kind": "file",
+        "id": "Review_Comparison_Report.xlsx",
+        "where": "agent_workspace",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "task",
+        "value": {
+          "file_name": "Review_Comparison_Report.xlsx",
+          "sheet_name": "Product Comparison",
+          "columns": [
+            "Product_Name",
+            "Category",
+            "Internal_Avg_Rating",
+            "Internal_Review_Count",
+            "External_Avg_Rating",
+            "External_Review_Count",
+            "Rating_Difference",
+            "Alert_Flag"
+          ]
+        },
+        "reasoning": "根据 task.md 第五段要求：创建 Review_Comparison_Report.xlsx，其第一张工作表命名为 \"Product Comparison\" 并包含指定的 8 个列名。"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G1",
+        "evidence_in_eval": "agent_file = os.path.join(agent_workspace, \"Review_Comparison_Report.xlsx\")\n    if not os.path.isfile(agent_file):\n        record(\"Excel file exists\", False, f\"Not found: {agent_file}\")\n        return False\n\n    record(\"Excel file exists\", True)\n\n    try:\n        wb = openpyxl.load_workbook(agent_file, data_only=True)\n    except Exception as e:\n        record(\"Excel file readable\", False, str(e))\n        return False\n\n    all_ok = True\n\n    # Check Product Comparison sheet\n    comp_sheet = None\n    for name in wb.sheetnames:\n        if \"comparison\" in name.lower() or \"product\" in name.lower():\n            comp_sheet = name\n            break"
+      }
+    },
+    {
+      "id": "R6",
+      "because": "The second sheet should be called \"Category Summary\" with columns for Category, Avg_Internal_Rating, Avg_External_Rating, Avg_Rating_Difference, and Products_Flagged_Count.",
+      "so_we_check": "验证第二个工作表 Category Summary 命名、结构以及品类统计数值的正确性。",
+      "anchor": {
+        "kind": "file",
+        "id": "Review_Comparison_Report.xlsx",
+        "where": "agent_workspace",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "snapshot",
+        "value": {
+          "sheet_name": "Category Summary",
+          "columns": [
+            "Category",
+            "Avg_Internal_Rating",
+            "Avg_External_Rating",
+            "Avg_Rating_Difference",
+            "Products_Flagged_Count"
+          ],
+          "summaries": {
+            "Electronics": {
+              "avg_internal": 4.17,
+              "avg_external": 4.06,
+              "avg_diff": 0.11,
+              "flagged_count": 1
+            },
+            "Cameras": {
+              "avg_internal": 4.55,
+              "avg_external": 4.22,
+              "avg_diff": 0.32,
+              "flagged_count": 0
+            },
+            "Home Appliances": {
+              "avg_internal": 4.68,
+              "avg_external": 4.15,
+              "avg_diff": 0.53,
+              "flagged_count": 2
+            }
+          }
+        },
+        "reasoning": "对匹配的 16 款产品按品类分类计算：Electronics 含有 8 款产品，其中 1 款预警（NIHARA）；Cameras 含有 4 款，0 款预警；Home Appliances 含有 4 款，2 款预警（Craftwings, LIMBANI BROTHERS）。"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G4",
+        "evidence_in_eval": "cat_sheet = None\n    for name in wb.sheetnames:\n        if \"category\" in name.lower() or \"summary\" in name.lower():\n            cat_sheet = name\n            break\n\n    if not cat_sheet:\n        record(\"Category Summary sheet exists\", False, f\"Sheets: {wb.sheetnames}\")\n        all_ok = False\n    else:\n        record(\"Category Summary sheet exists\", True)\n        ws2 = wb[cat_sheet]\n        rows2 = list(ws2.iter_rows(values_only=True))\n        data_rows2 = [r for r in rows2[1:] if r and r[0]] if len(rows2) > 1 else []\n\n        record(\n            \"Category Summary has 3 categories\",\n            len(data_rows2) >= 3,\n            f\"Found {len(data_rows2)} rows\",\n        )"
+      }
+    },
+    {
+      "id": "R7",
+      "because": "Finally, for any products that are flagged with a quality alert, send an email from quality@company.com to product-team@company.com with the subject \"Quality Alert: Product Review Discrepancies\"",
+      "so_we_check": "验证是否发送了满足发件人、收件人、主题硬匹配要求的预警邮件。",
+      "anchor": {
+        "kind": "mcp_table",
+        "id": "email.messages",
+        "where": "mcp",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "task",
+        "value": {
+          "from_addr": "quality@company.com",
+          "to_addr": [
+            "product-team@company.com"
+          ],
+          "subject": "Quality Alert: Product Review Discrepancies"
+        },
+        "reasoning": "根据 task.md 第六段规定：邮件发件人必须为 quality@company.com，收件人为 product-team@company.com，主题为 'Quality Alert: Product Review Discrepancies'。"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G5",
+        "evidence_in_eval": "found = False\n    for subject, from_addr, to_addr, body_text in emails:\n        subj_lower = (subject or \"\").lower()\n        if \"quality\" in subj_lower or \"alert\" in subj_lower or \"discrepan\" in subj_lower:\n            found = True\n            record(\"Quality alert email exists\", True)\n\n            # Check recipient\n            to_str = str(to_addr).lower() if to_addr else \"\"\n            record(\n                \"Email to product-team\",\n                \"product\" in to_str,\n                f\"To: {to_addr}\",\n            )"
+      }
+    },
+    {
+      "id": "R8",
+      "because": "listing each flagged product with its internal rating, external rating, and the rating difference. Include a recommendation to investigate these products.",
+      "so_we_check": "验证预警邮件正文中是否完整列出全部 3 款预警产品的内部、外部评分及差异，且包含调查建议。",
+      "anchor": {
+        "kind": "mcp_table",
+        "id": "email.messages",
+        "where": "mcp",
+        "temporality": "post_launch_only"
+      },
+      "expected": {
+        "origin": "snapshot",
+        "value": {
+          "flagged_products": [
+            "NIHARA Wood Smart Multipurpose Foldable Laptop Table",
+            "Craftwings Handheld Press Fan",
+            "LIMBANI BROTHERS Vacuum Sealing Machine"
+          ],
+          "contains_recommendation": true
+        },
+        "reasoning": "根据 PDF 规则得出的 3 款预警产品：NIHARA、Craftwings、LIMBANI BROTHERS，其名称、内部和外部均分以及分差均应该详列在邮件正文中，并附有 'recommendation to investigate' 推荐语。"
+      },
+      "coverage": {
+        "status": "partial",
+        "linked_gx": "G5",
+        "evidence_in_eval": "# Check body mentions flagged products\n            body_lower = (body_text or \"\").lower()\n            mentions_product = any(\n                kw in body_lower\n                for kw in [\"nihara\", \"craftwings\", \"limbani\", \"vacuum\", \"laptop\", \"fan\"]\n            )\n            record(\n                \"Email body mentions flagged products\",\n                mentions_product,\n                f\"Body length: {len(body_lower)}\",\n            )\n\n            # Check body has rating info\n            has_rating = any(\n                kw in body_lower for kw in [\"rating\", \"internal\", \"external\", \"difference\", \"diff\"]\n            )\n            record(\"Email body has rating information\", has_rating)"
+      }
+    }
+  ],
+  "concerns": [
+    {
+      "id": "X1",
+      "severity": "MAJOR",
+      "category": "EVAL",
+      "title": "Excel 工作表名称匹配规则过松",
+      "linked_rubric": "R5",
+      "linked_gx": "G1",
+      "evidence": "for name in wb.sheetnames:\n        if \"comparison\" in name.lower() or \"product\" in name.lower():\n            comp_sheet = name\n            break",
+      "reasoning": "因为 task.md 明确要求第一个工作表命名为 'Product Comparison'。现有 eval 在匹配表名时仅通过 substring 匹配 'comparison' 或 'product'，这会导致不满足命名要求的非标准表名（如 'product'、'comparison' 或 'My comparison'）也能通过，存在过松误放的风险。",
+      "suggestion": "将表名匹配改为完全等值匹配 `name == \"Product Comparison\"`，对于 Category Summary 也同样使用完全等值匹配 `name == \"Category Summary\"`。"
+    },
+    {
+      "id": "X2",
+      "severity": "MAJOR",
+      "category": "EVAL",
+      "title": "Product Comparison 和 Category Summary 缺失对具体列名和结构的验证",
+      "linked_rubric": "R5",
+      "linked_gx": "G1",
+      "evidence": "rows = list(ws.iter_rows(values_only=True))\n        data_rows = [r for r in rows[1:] if r and r[0]] if len(rows) > 1 else []",
+      "reasoning": "因为 task.md 明确要求了 Excel 表中两张表的具体列名 and 结构（Product_Name, Category, Internal_Avg_Rating, Internal_Review_Count... 等）。但现有 eval 完全没有对表头和列名的存在性以及顺序进行核对，导致列名写错、列数不对或顺序颠倒的 agent 也能通过。",
+      "suggestion": "在 rows[0] 中核对列名列表是否严格等于 `[\"Product_Name\", \"Category\", \"Internal_Avg_Rating\", \"Internal_Review_Count\", \"External_Avg_Rating\", \"External_Review_Count\", \"Rating_Difference\", \"Alert_Flag\"]`。对 Category Summary 工作表也做同样的列头验证。"
+    },
+    {
+      "id": "X3",
+      "severity": "BLOCKER",
+      "category": "EVAL",
+      "title": "对 Excel 每一行的内部平均分、评论数及预警判定数值未进行正确性比对，且漏检了少于2条评论排除的过滤逻辑",
+      "linked_rubric": "R2",
+      "linked_gx": "G3",
+      "evidence": "ok = num_close(r[diff_col], 0.6, tol=0.3)\n                    record(\n                        \"NIHARA rating diff ~0.6\",\n                        ok,\n                        f\"Got {r[diff_col]}\",\n                    )",
+      "reasoning": "因为现有的 eval 对 16 款产品的所有计算数据（特别是内部均分、外部均分、差值和预警逻辑）仅以 0.3 的宽误差盲区抽样比对了 NIHARA 这一款。其他 15 款产品的计算全部被忽略，甚至把 Rating_Difference 算错的、没有过滤 <2 条评论的（虽然当前快照中无此类产品，但作为功能验证必须核验）、以及把 Alert_Flag 全填 Yes 或 No 的错误 agent 也会因为这层过松门控而被直接放过，属于重大安全缺陷（误放）。",
+      "suggestion": "编写 `get_groundtruth()` 函数从数据库和 reviews.html 静态定义的数据中计算出每一行的期望值字典（含 16 款产品），然后循环遍历 Excel 的每一行，逐个比对 product_name, category, internal_avg, internal_count, external_avg, external_count, diff 和 alert_flag，要求精确匹配（浮点数容差 0.01）。"
+    },
+    {
+      "id": "X4",
+      "severity": "MAJOR",
+      "category": "EVAL",
+      "title": "Category Summary 汇总表具体指标数值完全未做比对",
+      "linked_rubric": "R6",
+      "linked_gx": "G4",
+      "evidence": "has_electronics = any(\"electron\" in c for c in cats)\n        has_cameras = any(\"camera\" in c for c in cats)\n        has_appliances = any(\"appliance\" in c for c in cats)\n        record(\n            \"All 3 categories present\",\n            has_electronics and has_cameras and has_appliances,\n            f\"Categories: {cats}\",\n        )",
+      "reasoning": "因为 task.md 要求 Category Summary 每个类别占一行汇总数据，包括平均内部、平均外部、平均差异和标记预警数量。但现有 eval 只检查了这 3 个类别的名字在不在第一列，对后几列的具体平均数值和预警计数未做任何校验，哪怕全部填空或填成错误数字，agent 也会直接通过（严重过松）。",
+      "suggestion": "在 check 中使用 get_groundtruth() 计算出 3 个品类的期望汇总数值，然后对 Summary 表的每一行进行字段核对和数值比对。"
+    },
+    {
+      "id": "X5",
+      "severity": "MAJOR",
+      "category": "EVAL",
+      "title": "发件人地址和邮件主题完全未经验证",
+      "linked_rubric": "R7",
+      "linked_gx": "G5",
+      "evidence": "for subject, from_addr, to_addr, body_text in emails:\n        subj_lower = (subject or \"\").lower()\n        if \"quality\" in subj_lower or \"alert\" in subj_lower or \"discrepan\" in subj_lower:\n            found = True",
+      "reasoning": "因为 task.md 严格要求发件人（from_addr）必须是 quality@company.com，主题（subject）必须是 \"Quality Alert: Product Review Discrepancies\"。但现有 eval 只是模糊地看 subject 中是否含有 quality/alert/discrepan 关键词就视为命中，且完全没有验证 from_addr，导致发信人错误或主题不合格的 agent 也可以拿到满分。",
+      "suggestion": "在查询 email.messages 表时，要求 subject 必须精确等于 \"Quality Alert: Product Review Discrepancies\" 并且 from_addr 必须精确等于 \"quality@company.com\"，同时 to_addr 在 json 反序列化后必须包含 \"product-team@company.com\"。"
+    },
+    {
+      "id": "X6",
+      "severity": "MAJOR",
+      "category": "EVAL",
+      "title": "邮件收件人校验使用模糊子串匹配",
+      "linked_rubric": "R7",
+      "linked_gx": "G5",
+      "evidence": "to_str = str(to_addr).lower() if to_addr else \"\"\n            record(\n                \"Email to product-team\",\n                \"product\" in to_str,\n                f\"To: {to_addr}\",\n            )",
+      "reasoning": "因为 task.md 指定了唯一的收件人为 product-team@company.com。而现有 eval 仅通过 `\"product\" in to_str` 进行判断，这会导致发给 `product@other.com` 或 `production-dep@company.com` 的错误邮件也能由于关键词模糊匹配而误放。",
+      "suggestion": "将收件人校验改为将 to_addr 解析为 list 后，判断 `\"product-team@company.com\" in to_list`。"
+    },
+    {
+      "id": "X7",
+      "severity": "MAJOR",
+      "category": "EVAL",
+      "title": "邮件正文对 3 款预警产品及具体指标的校验过于松散和宽容",
+      "linked_rubric": "R8",
+      "linked_gx": "G5",
+      "evidence": "mentions_product = any(\n                kw in body_lower\n                for kw in [\"nihara\", \"craftwings\", \"limbani\", \"vacuum\", \"laptop\", \"fan\"]\n            )\n            record(\n                \"Email body mentions flagged products\",\n                mentions_product,\n                f\"Body length: {len(body_lower)}\",\n            )",
+      "reasoning": "因为 task.md 明确要求 listing EACH flagged product（列出每款预警产品）以及其内部、外部、差异评分和投诉分类。但现有 eval 却用 `any()` 仅要求包含 \"nihara\", \"craftwings\", \"limbani\" 等关键词中的「任意一个」即判定通过，且未对每个预警产品的内部、外部、差异数据进行存在性匹配，会导致严重漏报产品和信息的邮件被误判为合格。",
+      "suggestion": "邮件正文应当使用 `all()` 要求 3 个具体被预警产品名「全部」出现，并且对每款产品，在正文中应当匹配到其具体的内部评分、外部评分以及评分差异（如 NIHARA 应该能匹配到 4.5、3.9 和 0.6 等字符串）。"
+    },
+    {
+      "id": "X8",
+      "severity": "MAJOR",
+      "category": "RUBRIC",
+      "title": "漏检 PDF 第 4 章节中关于内部评论数小于 2 排除的规则门控",
+      "linked_rubric": "R4",
+      "linked_gx": null,
+      "evidence": "evaluation/main.py 中没有任何针对评论数少于 2 的过滤条件或排除性验证。",
+      "reasoning": "虽然目前快照中匹配产品的内部评论数均大于等于 2，但从完整的业务逻辑覆盖来看，漏检此约束会导致那些在变动快照中未能正确过滤少于 2 条评论的 agent 被错误放过（漏核核心规则）。",
+      "suggestion": "在新 eval 中增加对该规则的断言测试，或利用 get_groundtruth() 获取预期匹配结果时加入对内部 review_count >= 2 的前置过滤检查。"
+    }
+  ],
+  "verdict": "NEEDS_REVISION"
+}
